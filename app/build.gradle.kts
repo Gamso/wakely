@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.gamso.wakely"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
