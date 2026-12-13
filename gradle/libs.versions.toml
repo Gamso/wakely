@@ -7,7 +7,7 @@ lifecycle = "2.11.0"
 coreKtx = "1.19.1"
 junit = "4.13.2"
 detekt = "2.0.0-alpha.7"
-ktlintPlugin = "14.2.0"
+ktlintPlugin = "15.0.0"
 ktlint = "1.8.0"
 
 [libraries]
