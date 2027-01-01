@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Before Android 12: the same rules as data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="pending_snoozes.xml" />
+    <exclude domain="sharedpref" path="step_baselines.xml" />
+</full-backup-content>

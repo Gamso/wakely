@@ -187,7 +187,7 @@ class SettingsRepositoryImpl(context: Context) : SettingsRepository {
             .getOrDefault(SummarySettings().time),
     )
 
-    private companion object {
+    internal companion object {
         const val PREFS = "settings"
         const val KEY_FILTERS = "calendar_filters"
         const val KEY_SKIP_BUTTONS = "skip_buttons"

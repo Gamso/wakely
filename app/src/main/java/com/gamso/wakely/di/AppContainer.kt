@@ -8,6 +8,7 @@ import com.gamso.wakely.data.holiday.HolidayRepositoryImpl
 import com.gamso.wakely.data.local.AlarmRepositoryImpl
 import com.gamso.wakely.data.local.EventAlarmRepositoryImpl
 import com.gamso.wakely.data.local.PendingSnoozesPrefs
+import com.gamso.wakely.data.local.RestoredCalendars
 import com.gamso.wakely.data.local.SettingsRepositoryImpl
 import com.gamso.wakely.data.local.SkippedOccurrencesPrefs
 import com.gamso.wakely.data.region.AndroidDeviceRegion
@@ -70,6 +71,10 @@ import kotlinx.coroutines.SupervisorJob
 /** Manual dependency injection (a single graph for the whole app). */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
+
+    init {
+        RestoredCalendars.forgetIfRestored(appContext)
+    }
 
     val timeProvider = TimeProvider { LocalDateTime.now() }
 
