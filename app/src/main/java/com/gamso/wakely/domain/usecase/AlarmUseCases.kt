@@ -24,6 +24,8 @@ import com.gamso.wakely.domain.repository.TimeProvider
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /** (Re)schedules every enabled alarm, event rule and the evening summary with the system. */
 class RescheduleAlarmsUseCase(
@@ -104,11 +106,16 @@ class SaveAlarmUseCase(
     private val skips: SkippedOccurrences,
     private val snoozes: Snoozes,
 ) {
-    /** Editing an alarm forgets its skipped ring and its snooze: the user decided on the old settings. */
-    suspend operator fun invoke(alarm: Alarm): Alarm = alarmRepository.save(alarm).also {
-        skips.clear(RingKey(RingKind.ALARM, it.id))
-        snoozes.cancel(RingKey(RingKind.ALARM, it.id))
-        reschedule()
+    /**
+     * Editing an alarm forgets its skipped ring and its snooze: the user decided on the old settings. Like the other
+     * changes to alarms, it goes on to the end when the screen closes: an alarm saved but not scheduled never rings.
+     */
+    suspend operator fun invoke(alarm: Alarm): Alarm = withContext(NonCancellable) {
+        alarmRepository.save(alarm).also {
+            skips.clear(RingKey(RingKind.ALARM, it.id))
+            snoozes.cancel(RingKey(RingKind.ALARM, it.id))
+            reschedule()
+        }
     }
 }
 
@@ -118,7 +125,7 @@ class SetAlarmEnabledUseCase(
     private val snoozes: Snoozes,
 ) {
     /** Turning an alarm off also cancels its snooze. */
-    suspend operator fun invoke(alarm: Alarm, enabled: Boolean) {
+    suspend operator fun invoke(alarm: Alarm, enabled: Boolean) = withContext(NonCancellable) {
         alarmRepository.save(alarm.copy(enabled = enabled))
         if (!enabled) snoozes.cancel(RingKey(RingKind.ALARM, alarm.id))
         reschedule()
@@ -131,7 +138,7 @@ class DeleteAlarmUseCase(
     private val skips: SkippedOccurrences,
     private val snoozes: Snoozes,
 ) {
-    suspend operator fun invoke(id: Long) {
+    suspend operator fun invoke(id: Long) = withContext(NonCancellable) {
         scheduler.cancel(RingKey(RingKind.ALARM, id))
         snoozes.cancel(RingKey(RingKind.ALARM, id))
         skips.clear(RingKey(RingKind.ALARM, id))
@@ -145,10 +152,12 @@ class SaveEventAlarmUseCase(
     private val skips: SkippedOccurrences,
     private val snoozes: Snoozes,
 ) {
-    suspend operator fun invoke(alarm: EventAlarm): EventAlarm = repository.save(alarm).also {
-        skips.clear(RingKey(RingKind.EVENT, it.id))
-        snoozes.cancel(RingKey(RingKind.EVENT, it.id))
-        reschedule()
+    suspend operator fun invoke(alarm: EventAlarm): EventAlarm = withContext(NonCancellable) {
+        repository.save(alarm).also {
+            skips.clear(RingKey(RingKind.EVENT, it.id))
+            snoozes.cancel(RingKey(RingKind.EVENT, it.id))
+            reschedule()
+        }
     }
 }
 
@@ -157,7 +166,7 @@ class SetEventAlarmEnabledUseCase(
     private val reschedule: RescheduleAlarmsUseCase,
     private val snoozes: Snoozes,
 ) {
-    suspend operator fun invoke(alarm: EventAlarm, enabled: Boolean) {
+    suspend operator fun invoke(alarm: EventAlarm, enabled: Boolean) = withContext(NonCancellable) {
         repository.save(alarm.copy(enabled = enabled))
         if (!enabled) snoozes.cancel(RingKey(RingKind.EVENT, alarm.id))
         reschedule()
@@ -170,7 +179,7 @@ class DeleteEventAlarmUseCase(
     private val skips: SkippedOccurrences,
     private val snoozes: Snoozes,
 ) {
-    suspend operator fun invoke(id: Long) {
+    suspend operator fun invoke(id: Long) = withContext(NonCancellable) {
         scheduler.cancel(RingKey(RingKind.EVENT, id))
         snoozes.cancel(RingKey(RingKind.EVENT, id))
         skips.clear(RingKey(RingKind.EVENT, id))
