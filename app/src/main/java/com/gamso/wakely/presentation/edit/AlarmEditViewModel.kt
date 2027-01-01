@@ -21,6 +21,8 @@ data class AlarmEditUiState(
     val alarm: Alarm = Alarm(),
     val isNew: Boolean = true,
     val loaded: Boolean = false,
+    /** True from the first tap on Save. */
+    val saving: Boolean = false,
     /** Becomes true when the screen must close (saved or deleted). */
     val done: Boolean = false,
 )
@@ -79,9 +81,14 @@ class AlarmEditViewModel(
         it.copy(skipIfAwake = if (it.dayOffMode == DayOffMode.SKIP) SkipIfAwake.ALWAYS else SkipIfAwake.DAYS_OFF_ONLY)
     }
 
-    fun save() = viewModelScope.launch {
-        saveAlarm(_uiState.value.alarm.copy(enabled = true))
-        _uiState.update { it.copy(done = true) }
+    /** A second tap while the alarm is being saved does nothing: it would create a new alarm twice. */
+    fun save() {
+        if (_uiState.value.saving) return
+        _uiState.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            saveAlarm(_uiState.value.alarm.copy(enabled = true))
+            _uiState.update { it.copy(done = true) }
+        }
     }
 
     fun delete() = viewModelScope.launch {
