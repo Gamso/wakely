@@ -29,7 +29,7 @@ class SoundRepositoryImpl(private val context: Context) : SoundRepository {
      * licensed under Apache 2.0. Keys are res/raw file names.
      */
     private fun bundled(): List<AlarmSound> = listOf(
-        "aosp_argon" to "Argon",
+        DEFAULT to "Argon",
         "aosp_analysis" to "Analysis",
         "aosp_barium" to "Barium",
         "aosp_carbon" to "Carbon",
@@ -57,7 +57,7 @@ class SoundRepositoryImpl(private val context: Context) : SoundRepository {
         "aosp_alarm_buzzer" to context.getString(R.string.sound_buzzer),
         "aosp_alarm_rooster_01" to context.getString(R.string.sound_rooster, 1),
         "aosp_alarm_rooster_02" to context.getString(R.string.sound_rooster, 2),
-    ).map { (res, name) -> AlarmSound(rawUri(res), name, SoundSource.BUNDLED) }
+    ).map { (res, name) -> AlarmSound(rawUri(context, res), name, SoundSource.BUNDLED) }
 
     override fun defaultSound(): AlarmSound = bundled().first()
 
@@ -120,13 +120,17 @@ class SoundRepositoryImpl(private val context: Context) : SoundRepository {
             ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
     }.getOrNull()
 
-    /** Name-based URI: stays valid across builds, unlike numeric resource ids. */
-    private fun rawUri(name: String): String =
-        "${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/$name"
+    companion object {
+        private const val DEFAULT = "aosp_argon"
+        private const val BEEP_COUNT = 3
+        private const val PREFS = "sounds"
+        private const val KEY_CUSTOM = "custom_sounds"
 
-    private companion object {
-        const val BEEP_COUNT = 3
-        const val PREFS = "sounds"
-        const val KEY_CUSTOM = "custom_sounds"
+        /** The URI of [defaultSound], without the repository: it is also needed before the first unlock. */
+        fun defaultUri(context: Context): String = rawUri(context, DEFAULT)
+
+        /** Name-based URI: stays valid across builds, unlike numeric resource ids. */
+        private fun rawUri(context: Context, name: String): String =
+            "${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/$name"
     }
 }

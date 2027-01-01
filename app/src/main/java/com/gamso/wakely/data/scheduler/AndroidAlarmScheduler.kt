@@ -8,13 +8,14 @@ import android.os.Build
 import com.gamso.wakely.domain.model.RingKey
 import com.gamso.wakely.domain.model.RingKind
 import com.gamso.wakely.domain.repository.AlarmScheduler
+import com.gamso.wakely.domain.repository.LockedBootPlan
 import com.gamso.wakely.framework.AlarmReceiver
 import com.gamso.wakely.presentation.MainActivity
 import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** [AlarmScheduler] backed by AlarmManager.setAlarmClock (exact, even in Doze). */
-class AndroidAlarmScheduler(private val context: Context) : AlarmScheduler {
+class AndroidAlarmScheduler(private val context: Context, private val lockedBoot: LockedBootPlan) : AlarmScheduler {
 
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
@@ -23,8 +24,10 @@ class AndroidAlarmScheduler(private val context: Context) : AlarmScheduler {
     override fun scheduleSnooze(key: RingKey, at: LocalDateTime) =
         setAlarmClock(at, firePendingIntent(key, snooze = true, scheduledAt = at.toEpochMs()))
 
+    /** The ring kept for a reboot goes too: a deleted alarm must not ring before the first unlock. */
     override fun cancel(key: RingKey) {
         alarmManager.cancel(firePendingIntent(key, snooze = false))
+        lockedBoot.remove(key)
     }
 
     // Extras do not tell intents apart: the snooze intent of the key is matched whatever its time.

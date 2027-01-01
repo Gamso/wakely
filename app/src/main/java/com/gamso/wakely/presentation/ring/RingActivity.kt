@@ -33,27 +33,30 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.gamso.wakely.R
+import com.gamso.wakely.appContainer
 import com.gamso.wakely.domain.model.PatternHash
-import com.gamso.wakely.domain.repository.SettingsRepository
 import com.gamso.wakely.framework.AlarmService
 import com.gamso.wakely.framework.RingingAlarm
 import com.gamso.wakely.framework.RingingStateHolder
+import com.gamso.wakely.framework.isUserUnlocked
 import com.gamso.wakely.presentation.common.Format
 import com.gamso.wakely.presentation.common.PatternChallengeDialog
-import com.gamso.wakely.presentation.common.appViewModelFactory
 import com.gamso.wakely.presentation.theme.WakelyTheme
+import com.gamso.wakely.ringingState
 import java.time.LocalTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-class RingViewModel(private val ringingState: RingingStateHolder, private val settings: SettingsRepository) :
+class RingViewModel(private val ringingState: RingingStateHolder, private val readPattern: suspend () -> PatternHash?) :
     ViewModel() {
     val ringing: StateFlow<RingingAlarm?> = ringingState.ringing
 
     /** The pattern to draw before stopping or snoozing, or null when none is asked. */
-    suspend fun pattern(): PatternHash? = settings.getUnlockPattern()
+    suspend fun pattern(): PatternHash? = readPattern()
 
     /** Stop or Snooze was chosen: the app no longer opens this screen while the service stops. */
     fun answer() = ringingState.answer()
@@ -81,8 +84,16 @@ class RingActivity : ComponentActivity() {
 
         setContent {
             WakelyTheme {
+                val app = applicationContext
                 val vm: RingViewModel = viewModel(
-                    factory = appViewModelFactory { RingViewModel(it.ringingState, it.settingsRepository) },
+                    factory = viewModelFactory {
+                        initializer {
+                            // Before the first unlock after a reboot, the pattern cannot be read: none is asked.
+                            RingViewModel(app.ringingState) {
+                                if (app.isUserUnlocked) app.appContainer.settingsRepository.getUnlockPattern() else null
+                            }
+                        }
+                    },
                 )
                 val ringing by vm.ringing.collectAsStateWithLifecycle()
                 LaunchedEffect(ringing) { if (ringing == null) finish() }
