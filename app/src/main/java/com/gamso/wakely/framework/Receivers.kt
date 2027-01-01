@@ -3,18 +3,24 @@ package com.gamso.wakely.framework
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.gamso.wakely.appContainer
+import com.gamso.wakely.domain.model.RingInfo
 import com.gamso.wakely.domain.model.RingKey
 import com.gamso.wakely.domain.model.RingKind
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+/** An error while planning the next rings is logged: crashing would also stop the alarm that is ringing. */
+private val logErrors = CoroutineExceptionHandler { _, error -> Log.e("Wakely", "Background work failed", error) }
+
+private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + logErrors)
 
 private fun BroadcastReceiver.launchAsync(block: suspend () -> Unit) {
     val pending = goAsync()
@@ -64,16 +70,12 @@ class AlarmReceiver : BroadcastReceiver() {
             return
         }
         launchAsync {
-            val info = when (intent.action) {
-                ACTION_SNOOZE_FIRED -> container.handleSnoozeFired(
-                    key,
-                    scheduledAt(intent),
-                )
-
-                else -> container.handleRingFired(key)
-            }
-            if (info != null) {
+            val ring: suspend (RingInfo) -> Unit = { info ->
                 AlarmService.start(context, info, askPattern = container.settingsRepository.getUnlockPattern() != null)
+            }
+            when (intent.action) {
+                ACTION_SNOOZE_FIRED -> container.handleSnoozeFired(key, scheduledAt(intent))?.let { ring(it) }
+                else -> container.handleRingFired(key, ring)
             }
         }
     }

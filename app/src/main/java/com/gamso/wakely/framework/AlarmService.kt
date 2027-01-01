@@ -107,6 +107,8 @@ class AlarmService : Service() {
         if (vibrate) vibrate()
         handler.removeCallbacks(timeout)
         handler.postDelayed(timeout, AUTO_STOP_MS)
+        // From here the player keeps the phone awake.
+        RingWakeLock.release()
     }
 
     /** The alarm rang until its timeout without an answer: the user is told, as it stops without a trace otherwise. */
@@ -235,6 +237,7 @@ class AlarmService : Service() {
 
         /** [askPattern]: a pattern is asked to stop the alarm, so the notification gets no buttons. */
         fun start(context: Context, info: RingInfo, askPattern: Boolean) {
+            RingWakeLock.acquire(context)
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, AlarmService::class.java)

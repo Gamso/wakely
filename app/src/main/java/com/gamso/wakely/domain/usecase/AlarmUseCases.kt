@@ -259,7 +259,6 @@ class HandleSnoozeFiredUseCase(
 /**
  * Called when a system alarm fires. Re-checks the calendar (it may have
  * changed since scheduling) and decides whether to ring.
- * @return what to ring, or null.
  */
 class HandleRingFiredUseCase(
     private val alarmRepository: AlarmRepository,
@@ -275,7 +274,12 @@ class HandleRingFiredUseCase(
     private val settingsRepository: SettingsRepository,
     private val awakeSkipNotifier: AwakeSkipNotifier,
 ) {
-    suspend operator fun invoke(key: RingKey): RingInfo? {
+    /**
+     * @param onRing makes the alarm sound. It is called before the next rings are planned: that reads the calendars,
+     * and must neither delay nor prevent the ring.
+     * @return what rings, or null.
+     */
+    suspend operator fun invoke(key: RingKey, onRing: suspend (RingInfo) -> Unit = {}): RingInfo? {
         val now = time.now()
         // During a pause, the next ring is after it: a ring scheduled earlier does not sound.
         val windowStart = Pause.clamp(now.minus(LATE_TOLERANCE), settingsRepository.getPause())
@@ -334,6 +338,7 @@ class HandleRingFiredUseCase(
                 }
             }
         }
+        if (info != null) onRing(info)
         reschedule(key, expectedAt)
         return info
     }
