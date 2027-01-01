@@ -3,6 +3,7 @@ package com.gamso.wakely.di
 import android.content.Context
 import com.gamso.wakely.data.about.AppInfoRepositoryImpl
 import com.gamso.wakely.data.calendar.CalendarRepositoryImpl
+import com.gamso.wakely.data.calendar.SharedCalendarReads
 import com.gamso.wakely.data.holiday.AssetHolidayDataSource
 import com.gamso.wakely.data.holiday.HolidayRepositoryImpl
 import com.gamso.wakely.data.local.AlarmRepositoryImpl
@@ -81,7 +82,8 @@ class AppContainer(context: Context) {
     val eventAlarmRepository: EventAlarmRepository = EventAlarmRepositoryImpl(appContext)
     val settingsRepository: SettingsRepository = SettingsRepositoryImpl(appContext)
     val deviceRegion: DeviceRegion = AndroidDeviceRegion(appContext)
-    val calendarRepository: CalendarRepository = CalendarRepositoryImpl(appContext)
+    val calendarRepository: CalendarRepository =
+        SharedCalendarReads(CalendarRepositoryImpl(appContext), applicationScope)
     val holidayRepository: HolidayRepository = HolidayRepositoryImpl(AssetHolidayDataSource(appContext))
     val alarmScheduler: AlarmScheduler = AndroidAlarmScheduler(appContext)
     val skippedOccurrences: SkippedOccurrences = SkippedOccurrencesPrefs(appContext)
