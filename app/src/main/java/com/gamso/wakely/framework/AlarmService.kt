@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -238,20 +239,26 @@ class AlarmService : Service() {
         /** [askPattern]: a pattern is asked to stop the alarm, so the notification gets no buttons. */
         fun start(context: Context, info: RingInfo, askPattern: Boolean) {
             RingWakeLock.acquire(context)
-            ContextCompat.startForegroundService(
-                context,
-                Intent(context, AlarmService::class.java)
-                    .setAction(ACTION_START)
-                    .putExtra(EXTRA_KIND, info.key.kind.name)
-                    .putExtra(EXTRA_ALARM_ID, info.key.id)
-                    .putExtra(EXTRA_LABEL, info.label)
-                    .putExtra(EXTRA_EVENT_TIME, info.eventTime?.toString())
-                    .putExtra(EXTRA_SOUND_URI, info.sound?.uri)
-                    .putExtra(EXTRA_SNOOZE_MINUTES, info.snoozeMinutes)
-                    .putExtra(EXTRA_RAMP_SECONDS, info.volumeRampSeconds)
-                    .putExtra(EXTRA_VIBRATE, info.vibrate)
-                    .putExtra(EXTRA_ASK_PATTERN, askPattern),
-            )
+            val intent = Intent(context, AlarmService::class.java)
+                .setAction(ACTION_START)
+                .putExtra(EXTRA_KIND, info.key.kind.name)
+                .putExtra(EXTRA_ALARM_ID, info.key.id)
+                .putExtra(EXTRA_LABEL, info.label)
+                .putExtra(EXTRA_EVENT_TIME, info.eventTime?.toString())
+                .putExtra(EXTRA_SOUND_URI, info.sound?.uri)
+                .putExtra(EXTRA_SNOOZE_MINUTES, info.snoozeMinutes)
+                .putExtra(EXTRA_RAMP_SECONDS, info.volumeRampSeconds)
+                .putExtra(EXTRA_VIBRATE, info.vibrate)
+                .putExtra(EXTRA_ASK_PATTERN, askPattern)
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e: IllegalStateException) {
+                // Since Android 12, only an exact alarm may start the service from the background. Without that
+                // permission the alarm is inexact and the start is refused: a notification rings instead.
+                Log.w("Wakely", "The ringing service was refused, a notification rings instead", e)
+                FallbackAlarmNotifier.show(context, info)
+                RingWakeLock.release()
+            }
         }
 
         fun stop(context: Context) = context.startService(
