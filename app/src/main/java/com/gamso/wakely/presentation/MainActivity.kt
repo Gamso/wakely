@@ -16,8 +16,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,6 +32,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gamso.wakely.R
 import com.gamso.wakely.appContainer
@@ -172,44 +176,60 @@ private fun WakelyNavigation() {
         )
 
         route.startsWith("event/") -> {
-            val ruleId = route.split('/').getOrNull(1)?.toLongOrNull()
-            val vm: EventAlarmEditViewModel = viewModel(
-                key = route,
-                factory = appViewModelFactory {
-                    EventAlarmEditViewModel(
-                        ruleId,
-                        it.eventAlarmRepository,
-                        it.calendarRepository,
-                        it.settingsRepository,
-                        it.saveEventAlarm,
-                        it.deleteEventAlarm,
-                        it.timeProvider,
-                        it.soundRepository.defaultSound(),
-                    )
-                },
-            )
-            val state by vm.uiState.collectAsStateWithLifecycle()
-            EventAlarmEditScreen(vm, state, onClose = { route = Routes.LIST })
+            EditorViewModels(route) {
+                val ruleId = route.split('/').getOrNull(1)?.toLongOrNull()
+                val vm: EventAlarmEditViewModel = viewModel(
+                    key = route,
+                    factory = appViewModelFactory {
+                        EventAlarmEditViewModel(
+                            ruleId,
+                            it.eventAlarmRepository,
+                            it.calendarRepository,
+                            it.settingsRepository,
+                            it.saveEventAlarm,
+                            it.deleteEventAlarm,
+                            it.timeProvider,
+                            it.soundRepository.defaultSound(),
+                        )
+                    },
+                )
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                EventAlarmEditScreen(vm, state, onClose = { route = Routes.LIST })
+            }
         }
 
         else -> {
-            val alarmId = route.split('/').getOrNull(1)?.toLongOrNull()
-            val vm: AlarmEditViewModel = viewModel(
-                key = route,
-                factory = appViewModelFactory {
-                    AlarmEditViewModel(
-                        alarmId,
-                        it.alarmRepository,
-                        it.saveAlarm,
-                        it.deleteAlarm,
-                        it.soundRepository.defaultSound(),
-                        it.stepSensor.isAvailable(),
-                    )
-                },
-            )
-            val state by vm.uiState.collectAsStateWithLifecycle()
-            AlarmEditScreen(vm, state, onClose = { route = Routes.LIST })
+            EditorViewModels(route) {
+                val alarmId = route.split('/').getOrNull(1)?.toLongOrNull()
+                val vm: AlarmEditViewModel = viewModel(
+                    key = route,
+                    factory = appViewModelFactory {
+                        AlarmEditViewModel(
+                            alarmId,
+                            it.alarmRepository,
+                            it.saveAlarm,
+                            it.deleteAlarm,
+                            it.soundRepository.defaultSound(),
+                            it.stepSensor.isAvailable(),
+                        )
+                    },
+                )
+                val state by vm.uiState.collectAsStateWithLifecycle()
+                AlarmEditScreen(vm, state, onClose = { route = Routes.LIST })
+            }
         }
+    }
+}
+
+/**
+ * Gives an editor view models of its own, cleared when it closes and kept on rotation. In the store of the activity,
+ * each editor ever opened would stay in memory with its events until the app is closed.
+ */
+@Composable
+private fun EditorViewModels(route: String, content: @Composable () -> Unit) {
+    key(route) {
+        val owner = rememberViewModelStoreOwner()
+        CompositionLocalProvider(LocalViewModelStoreOwner provides owner, content = content)
     }
 }
 
