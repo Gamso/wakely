@@ -14,6 +14,7 @@ import com.gamso.wakely.domain.model.LicenseId
 import com.gamso.wakely.domain.model.PatternHash
 import com.gamso.wakely.domain.model.RingKey
 import com.gamso.wakely.domain.model.SkippedOccurrence
+import com.gamso.wakely.domain.model.SnoozedEvent
 import com.gamso.wakely.domain.model.StepBaseline
 import com.gamso.wakely.domain.model.SummarySettings
 import java.time.LocalDate
@@ -170,8 +171,10 @@ interface StepSensor {
 
 /** The time of the snooze waiting to ring for each alarm, kept so it can be cancelled and restored after a reboot. */
 interface PendingSnoozes {
-    fun save(key: RingKey, at: LocalDateTime)
+    /** [event]: the event an event alarm rang for, so that it is still named after the snooze. */
+    fun save(key: RingKey, at: LocalDateTime, event: SnoozedEvent? = null)
     fun getAll(): Map<RingKey, LocalDateTime>
+    fun getEvent(key: RingKey): SnoozedEvent?
     fun clear(key: RingKey)
 }
 

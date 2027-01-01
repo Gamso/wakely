@@ -2,6 +2,7 @@ package com.gamso.wakely.domain.usecase
 
 import com.gamso.wakely.domain.model.RingKey
 import com.gamso.wakely.domain.model.RingKind
+import com.gamso.wakely.domain.model.SnoozedEvent
 import com.gamso.wakely.domain.repository.AlarmRepository
 import com.gamso.wakely.domain.repository.AlarmScheduler
 import com.gamso.wakely.domain.repository.EventAlarmRepository
@@ -13,8 +14,8 @@ import java.time.LocalDateTime
 /** The snoozes waiting to ring: scheduled with the system and remembered, so they can be cancelled and restored. */
 class Snoozes(private val store: PendingSnoozes, private val scheduler: AlarmScheduler) {
 
-    fun schedule(key: RingKey, at: LocalDateTime) {
-        store.save(key, at)
+    fun schedule(key: RingKey, at: LocalDateTime, event: SnoozedEvent? = null) {
+        store.save(key, at, event)
         scheduler.scheduleSnooze(key, at)
     }
 
@@ -23,6 +24,9 @@ class Snoozes(private val store: PendingSnoozes, private val scheduler: AlarmSch
         store.clear(key)
         scheduler.cancelSnooze(key)
     }
+
+    /** The event the snoozed alarm rang for, while the snooze is pending. */
+    fun event(key: RingKey): SnoozedEvent? = store.getEvent(key)
 
     /** The snooze rang (or was dropped as too late): nothing is waiting any more. */
     fun fired(key: RingKey) = store.clear(key)

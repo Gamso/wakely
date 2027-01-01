@@ -24,6 +24,7 @@ import com.gamso.wakely.appContainer
 import com.gamso.wakely.domain.model.RingInfo
 import com.gamso.wakely.domain.model.RingKey
 import com.gamso.wakely.domain.model.RingKind
+import com.gamso.wakely.domain.model.SnoozedEvent
 import com.gamso.wakely.domain.usecase.VolumeRamp
 import com.gamso.wakely.presentation.common.DatePatterns
 import com.gamso.wakely.presentation.ring.RingActivity
@@ -73,7 +74,10 @@ class AlarmService : Service() {
 
             ACTION_SNOOZE -> {
                 val current = appContainer.ringingState.ringing.value
-                if (current != null) appContainer.snoozeAlarm(current.key, current.snoozeMinutes)
+                if (current != null) {
+                    val event = current.eventTime?.let { SnoozedEvent(current.label, it) }
+                    appContainer.snoozeAlarm(current.key, current.snoozeMinutes, event)
+                }
                 stopRinging()
             }
 
