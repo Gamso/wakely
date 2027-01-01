@@ -91,13 +91,14 @@ class CalendarRepositoryImpl(private val context: Context) : CalendarRepository 
                 Instances.ALL_DAY,
             )
             val events = mutableListOf<CalendarEvent>()
-            context.contentResolver.query(
+            val cursor = context.contentResolver.query(
                 uri,
                 projection,
                 selection,
                 ids.map { it.toString() }.toTypedArray(),
                 "${Instances.BEGIN} ASC",
-            )?.use { c ->
+            ) ?: error("The calendar provider did not answer")
+            cursor.use { c ->
                 val calendarIdCol = c.getColumnIndexOrThrow(Instances.CALENDAR_ID)
                 val titleCol = c.getColumnIndexOrThrow(Instances.TITLE)
                 val descriptionCol = c.getColumnIndexOrThrow(Instances.DESCRIPTION)
