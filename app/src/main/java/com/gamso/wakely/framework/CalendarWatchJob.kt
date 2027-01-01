@@ -22,20 +22,26 @@ class CalendarWatchJob : JobService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** True once the alarms are rescheduled: nothing is left to run again when the system stops the job. */
+    @Volatile
+    private var done = false
+
     override fun onStartJob(params: JobParameters): Boolean {
+        done = false
         scope.launch {
             try {
                 applicationContext.appContainer.rescheduleAlarms()
             } finally {
-                jobFinished(params, false)
-                // A content-trigger job must be rescheduled after each run.
-                schedule(applicationContext, force = true)
+                done = true
+                // A content-trigger job must be scheduled again after each run. Doing so also ends this run, and hands
+                // over the changes seen in the meantime: with jobFinished() first, they would be lost.
+                if (!schedule(applicationContext, force = true)) jobFinished(params, false)
             }
         }
         return true
     }
 
-    override fun onStopJob(params: JobParameters): Boolean = true
+    override fun onStopJob(params: JobParameters): Boolean = !done
 
     override fun onDestroy() {
         scope.cancel()
@@ -45,9 +51,10 @@ class CalendarWatchJob : JobService() {
     companion object {
         private const val JOB_ID = 4242
 
-        fun schedule(context: Context, force: Boolean = false) {
+        /** @return whether the job is scheduled. */
+        fun schedule(context: Context, force: Boolean = false): Boolean {
             val scheduler = context.getSystemService(JobScheduler::class.java)
-            if (!force && scheduler.getPendingJob(JOB_ID) != null) return
+            if (!force && scheduler.getPendingJob(JOB_ID) != null) return true
             val job = JobInfo.Builder(JOB_ID, ComponentName(context, CalendarWatchJob::class.java))
                 .addTriggerContentUri(
                     JobInfo.TriggerContentUri(
@@ -58,7 +65,7 @@ class CalendarWatchJob : JobService() {
                 .setTriggerContentUpdateDelay(5_000)
                 .setTriggerContentMaxDelay(60_000)
                 .build()
-            runCatching { scheduler.schedule(job) }
+            return runCatching { scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS }.getOrDefault(false)
         }
     }
 }
