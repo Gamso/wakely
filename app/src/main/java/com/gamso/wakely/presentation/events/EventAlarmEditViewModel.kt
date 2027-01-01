@@ -19,11 +19,14 @@ import com.gamso.wakely.domain.usecase.CalendarLogic
 import com.gamso.wakely.domain.usecase.DeleteEventAlarmUseCase
 import com.gamso.wakely.domain.usecase.GetRuleEventsUseCase
 import com.gamso.wakely.domain.usecase.SaveEventAlarmUseCase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class EventAlarmEditUiState(
     val alarm: EventAlarm = EventAlarm(),
@@ -56,6 +59,7 @@ class EventAlarmEditViewModel(
 
     private var events: List<CalendarEvent> = emptyList()
     private var eventFilters: List<CalendarFilter> = emptyList()
+    private var recomputeJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -64,8 +68,9 @@ class EventAlarmEditViewModel(
             eventFilters = settingsRepository.getCalendarFilters().filter { it.category == CalendarCategory.EVENTS }
             events = runCatching {
                 val today = time.now().toLocalDate()
+                // A rule only watches calendars used for events: the others are not read.
                 calendarRepository.getEvents(
-                    calendars.map { it.key }.toSet(),
+                    eventFilters.map { it.sourceKey }.toSet(),
                     today,
                     today.plusDays(GetRuleEventsUseCase.EVENT_HORIZON_DAYS.toLong()),
                 )
@@ -82,18 +87,28 @@ class EventAlarmEditViewModel(
     }
 
     private fun edit(block: (EventAlarm) -> EventAlarm) {
-        _uiState.update { it.copy(alarm = block(it.alarm)) }
-        recompute()
+        val before = _uiState.value.alarm
+        val after = block(before)
+        _uiState.update { it.copy(alarm = after) }
+        // The label, the sound... do not change which events match.
+        if (after.minutesBefore != before.minutesBefore ||
+            after.sourceKeys != before.sourceKeys ||
+            after.keywords != before.keywords
+        ) {
+            recompute()
+        }
     }
 
+    /** Matches every event again, off the main thread; a newer edit replaces a computation still running. */
     private fun recompute() {
         val rule = _uiState.value.alarm
-        val now = time.now()
-        _uiState.update {
-            it.copy(
-                keywordOptions = AlarmKeywords.options(rule, eventFilters),
-                upcoming = CalendarLogic.upcomingEventRings(rule, now, events, eventFilters).take(PREVIEW_COUNT),
-            )
+        recomputeJob?.cancel()
+        recomputeJob = viewModelScope.launch {
+            val (options, upcoming) = withContext(Dispatchers.Default) {
+                AlarmKeywords.options(rule, eventFilters) to
+                    CalendarLogic.upcomingEventRings(rule, time.now(), events, eventFilters).take(PREVIEW_COUNT)
+            }
+            _uiState.update { it.copy(keywordOptions = options, upcoming = upcoming) }
         }
     }
 
