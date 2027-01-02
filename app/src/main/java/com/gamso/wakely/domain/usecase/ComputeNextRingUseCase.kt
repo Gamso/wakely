@@ -6,9 +6,16 @@ import com.gamso.wakely.domain.model.DayOffMode
 import com.gamso.wakely.domain.model.NextRing
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
+
+/**
+ * This time as the clocks of [zone] show it. A time skipped when they go forward (02:30 in the night of March) moves on
+ * by the same hour (03:30): that is when the system fires an alarm set for it.
+ */
+fun LocalDateTime.existingIn(zone: ZoneId): LocalDateTime = atZone(zone).toLocalDateTime()
 
 /** Pure logic: computes an alarm's next ring, taking days off into account. */
-class ComputeNextRingUseCase {
+class ComputeNextRingUseCase(private val zone: () -> ZoneId = { ZoneId.systemDefault() }) {
 
     operator fun invoke(
         alarm: Alarm,
@@ -30,7 +37,7 @@ class ComputeNextRingUseCase {
                 }
                 when {
                     off == null -> {
-                        val at = date.atTime(alarm.time)
+                        val at = date.atTime(alarm.time).existingIn(zone())
                         if (at.isAfter(after) && at !in skipped) return NextRing(alarm.id, at, null, skippedDaysOff)
                     }
 
@@ -39,7 +46,7 @@ class ComputeNextRingUseCase {
                     }
 
                     else -> {
-                        val at = date.atTime(alarm.dayOffTime)
+                        val at = date.atTime(alarm.dayOffTime).existingIn(zone())
                         if (at.isAfter(after) && at !in skipped) {
                             return NextRing(alarm.id, at, off.reason, skippedDaysOff)
                         }

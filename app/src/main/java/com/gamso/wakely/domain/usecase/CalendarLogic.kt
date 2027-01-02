@@ -11,6 +11,7 @@ import java.text.Normalizer
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 
 /** Pure calendar helpers shared by the use cases. */
 object CalendarLogic {
@@ -140,14 +141,19 @@ object CalendarLogic {
         skipped: Set<LocalDateTime> = emptySet(),
     ): EventRing? = upcomingEventRings(rule, after, events, eventFilters, skipped).firstOrNull()
 
+    /** The minutes before the event are real ones, in [zone]: they count across a clock change. */
     fun upcomingEventRings(
         rule: EventAlarm,
         after: LocalDateTime,
         events: List<CalendarEvent>,
         eventFilters: List<CalendarFilter>,
         skipped: Set<LocalDateTime> = emptySet(),
+        zone: ZoneId = ZoneId.systemDefault(),
     ): List<EventRing> = matchingEvents(rule, events, eventFilters)
-        .map { EventRing(rule.id, it.start.minusMinutes(rule.minutesBefore.toLong()), it) }
+        .map {
+            val at = it.start.atZone(zone).minusMinutes(rule.minutesBefore.toLong()).toLocalDateTime()
+            EventRing(rule.id, at, it)
+        }
         .filter { it.at.isAfter(after) && it.at !in skipped }
         .sortedBy { it.at }
 }
