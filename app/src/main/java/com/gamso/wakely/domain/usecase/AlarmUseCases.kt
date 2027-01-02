@@ -6,6 +6,7 @@ import com.gamso.wakely.domain.model.DayOff
 import com.gamso.wakely.domain.model.DayOffMode
 import com.gamso.wakely.domain.model.DayPlan
 import com.gamso.wakely.domain.model.EventAlarm
+import com.gamso.wakely.domain.model.EventRing
 import com.gamso.wakely.domain.model.PlannedRing
 import com.gamso.wakely.domain.model.RingInfo
 import com.gamso.wakely.domain.model.RingKey
@@ -354,7 +355,7 @@ class HandleRingFiredUseCase(
                     val data = getRuleEvents(now.toLocalDate().minusDays(1), extraSourceKeys = it.sourceKeys)
                     unreadable = data.failed
                     CalendarLogic.upcomingEventRings(it, windowStart, data.events, data.eventFilters, skipped)
-                        .lastOrNull { ring -> isDue(now, ring.at) }
+                        .let { rings -> dueRing(rings, now) }
                 }
                 if (rule != null && expected != null) {
                     expectedAt = expected.at
@@ -419,6 +420,15 @@ class HandleRingFiredUseCase(
     /** A ring is due a little early, or late up to [LATE_TOLERANCE]. */
     private fun isDue(now: LocalDateTime, at: LocalDateTime) =
         !at.isAfter(now.plus(TOLERANCE)) && !at.isBefore(now.minus(LATE_TOLERANCE))
+
+    /**
+     * The ring the system fired: the latest one reached. One that is only a few minutes ahead counts when no other is
+     * due (an alarm delivered early), otherwise it has an alarm of its own.
+     */
+    private fun dueRing(rings: List<EventRing>, now: LocalDateTime): EventRing? {
+        val due = rings.filter { isDue(now, it.at) }
+        return due.lastOrNull { !it.at.isAfter(now) } ?: due.firstOrNull()
+    }
 
     companion object {
         private val TOLERANCE: Duration = Duration.ofMinutes(5)
