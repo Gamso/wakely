@@ -285,6 +285,9 @@
         <item quantity="one">%1$s skipped: you were already up (%2$d step)</item>
         <item quantity="other">%1$s skipped: you were already up (%2$d steps)</item>
     </plurals>
+    <string name="notif_channel_fallback">Alarms without the exact alarm permission</string>
+    <string name="notif_channel_fallback_desc">Rings when Android does not let Wakely open its ringing screen</string>
+    <string name="notif_fallback_text">%1$s\nAllow alarms and reminders for Wakely in the Android settings to get the ringing screen and the snooze back.</string>
     <string name="summary_notif_title">Tomorrow, %1$s</string>
     <string name="summary_none">No alarm planned</string>
     <string name="summary_none_ring">No alarm will ring</string>

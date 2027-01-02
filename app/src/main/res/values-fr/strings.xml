@@ -270,6 +270,9 @@
         <item quantity="one">%1$s ignoré : vous étiez déjà levé (%2$d pas)</item>
         <item quantity="other">%1$s ignoré : vous étiez déjà levé (%2$d pas)</item>
     </plurals>
+    <string name="notif_channel_fallback">Réveils sans l\'autorisation d\'alarme exacte</string>
+    <string name="notif_channel_fallback_desc">Sonne quand Android ne laisse pas Wakely ouvrir son écran de réveil</string>
+    <string name="notif_fallback_text">%1$s\nAutorisez les alarmes et rappels pour Wakely dans les paramètres Android pour retrouver l\'écran de réveil et la répétition.</string>
     <string name="summary_notif_title">Demain, %1$s</string>
     <string name="summary_none">Aucun réveil prévu</string>
     <string name="summary_none_ring">Aucun réveil ne sonnera</string>
