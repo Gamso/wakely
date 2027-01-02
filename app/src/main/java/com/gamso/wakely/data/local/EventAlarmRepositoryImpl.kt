@@ -91,7 +91,7 @@ class EventAlarmRepositoryImpl(context: Context) : EventAlarmRepository {
         )
     }
 
-    private companion object {
+    internal companion object {
         const val PREFS = "event_alarms"
         const val KEY_RULES = "rules"
         const val KEY_NEXT_ID = "next_id"
