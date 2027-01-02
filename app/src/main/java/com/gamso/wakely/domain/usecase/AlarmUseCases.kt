@@ -12,6 +12,7 @@ import com.gamso.wakely.domain.model.RingInfo
 import com.gamso.wakely.domain.model.RingKey
 import com.gamso.wakely.domain.model.RingKind
 import com.gamso.wakely.domain.model.SkippedRing
+import com.gamso.wakely.domain.model.SnoozedEvent
 import com.gamso.wakely.domain.model.SummarySettings
 import com.gamso.wakely.domain.repository.AlarmRepository
 import com.gamso.wakely.domain.repository.AlarmScheduler
@@ -233,10 +234,10 @@ class UpdateSummarySettingsUseCase(
 }
 
 class SnoozeAlarmUseCase(private val snoozes: Snoozes, private val time: TimeProvider) {
-    /** Schedules a snooze; does nothing when [minutes] is 0 (snooze disabled). */
-    operator fun invoke(key: RingKey, minutes: Int) {
+    /** Does nothing when [minutes] is 0 (snooze disabled). [event]: what an event alarm rang for. */
+    operator fun invoke(key: RingKey, minutes: Int, event: SnoozedEvent? = null) {
         if (minutes <= 0) return
-        snoozes.schedule(key, time.now().plusMinutes(minutes.toLong()))
+        snoozes.schedule(key, time.now().plusMinutes(minutes.toLong()), event)
     }
 }
 
@@ -245,7 +246,8 @@ class GetRingInfoUseCase(
     private val alarmRepository: AlarmRepository,
     private val eventAlarmRepository: EventAlarmRepository,
 ) {
-    suspend operator fun invoke(key: RingKey, eventLabel: String? = null): RingInfo? = when (key.kind) {
+    /** [event]: the event an event rule rings for, when it is known. */
+    suspend operator fun invoke(key: RingKey, event: SnoozedEvent? = null): RingInfo? = when (key.kind) {
         RingKind.ALARM -> alarmRepository.getAlarm(key.id)?.let {
             RingInfo(
                 key,
@@ -260,9 +262,10 @@ class GetRingInfoUseCase(
         RingKind.EVENT -> eventAlarmRepository.getEventAlarm(key.id)?.let {
             RingInfo(
                 key,
-                eventLabel ?: it.label,
+                event?.title ?: it.label,
                 it.sound,
                 it.snoozeMinutes,
+                eventTime = event?.time,
                 volumeRampSeconds = it.volumeRampSeconds,
                 vibrate = it.vibrate,
             )
@@ -280,9 +283,10 @@ class HandleSnoozeFiredUseCase(
     private val snoozes: Snoozes,
 ) {
     suspend operator fun invoke(key: RingKey, scheduledAt: LocalDateTime?): RingInfo? {
+        val event = snoozes.event(key)
         snoozes.fired(key)
         if (scheduledAt != null && Duration.between(scheduledAt, time.now()) > MAX_DELAY) return null
-        return getRingInfo(key)
+        return getRingInfo(key, event)
     }
 
     companion object {

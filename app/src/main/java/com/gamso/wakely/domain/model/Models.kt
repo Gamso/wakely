@@ -200,6 +200,9 @@ data class SkippedOccurrence(val key: RingKey, val at: LocalDateTime)
 /** Identifies what a system alarm belongs to. */
 data class RingKey(val kind: RingKind, val id: Long)
 
+/** What an event alarm rang for, kept while it is snoozed. */
+data class SnoozedEvent(val title: String, val time: LocalTime)
+
 /** Everything the ringing screen needs. */
 data class RingInfo(
     val key: RingKey,

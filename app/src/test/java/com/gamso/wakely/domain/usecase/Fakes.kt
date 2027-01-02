@@ -15,6 +15,7 @@ import com.gamso.wakely.domain.model.RingKey
 import com.gamso.wakely.domain.model.RingKind
 import com.gamso.wakely.domain.model.SkipIfAwake
 import com.gamso.wakely.domain.model.SkippedOccurrence
+import com.gamso.wakely.domain.model.SnoozedEvent
 import com.gamso.wakely.domain.model.StepBaseline
 import com.gamso.wakely.domain.model.SummarySettings
 import com.gamso.wakely.domain.repository.AlarmRepository
@@ -158,13 +159,17 @@ internal class FakeScheduler : AlarmScheduler {
 
 internal class FakePendingSnoozes : PendingSnoozes {
     val map = mutableMapOf<RingKey, LocalDateTime>()
-    override fun save(key: RingKey, at: LocalDateTime) {
+    private val events = mutableMapOf<RingKey, SnoozedEvent?>()
+    override fun save(key: RingKey, at: LocalDateTime, event: SnoozedEvent?) {
         map[key] = at
+        events[key] = event
     }
 
     override fun getAll() = map.toMap()
+    override fun getEvent(key: RingKey) = events[key]
     override fun clear(key: RingKey) {
         map.remove(key)
+        events.remove(key)
     }
 }
 
