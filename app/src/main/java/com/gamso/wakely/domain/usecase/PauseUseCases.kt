@@ -3,6 +3,8 @@ package com.gamso.wakely.domain.usecase
 import com.gamso.wakely.domain.repository.SettingsRepository
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * The pause of every alarm, until a date. It ends by itself: rings are computed after the end of the pause, so
@@ -26,7 +28,7 @@ class SetPauseUseCase(
     private val settingsRepository: SettingsRepository,
     private val reschedule: RescheduleAlarmsUseCase,
 ) {
-    suspend operator fun invoke(until: LocalDate?) {
+    suspend operator fun invoke(until: LocalDate?) = withContext(NonCancellable) {
         settingsRepository.setPause(until)
         reschedule()
     }

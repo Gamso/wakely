@@ -9,6 +9,8 @@ import com.gamso.wakely.domain.repository.SettingsRepository
 import com.gamso.wakely.domain.repository.SkippedOccurrences
 import com.gamso.wakely.domain.repository.TimeProvider
 import java.time.LocalDateTime
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /** The ring times of [key] that the user skipped. */
 fun Set<SkippedOccurrence>.timesOf(key: RingKey): Set<LocalDateTime> = filter { it.key == key }.map { it.at }.toSet()
@@ -34,8 +36,10 @@ class SkipNextRingUseCase(
         val now = time.now()
         val target = at ?: nextRing(key, now) ?: return
         if (!target.isAfter(now) || !canSkip(key)) return
-        skips.add(SkippedOccurrence(key, target))
-        reschedule()
+        withContext(NonCancellable) {
+            skips.add(SkippedOccurrence(key, target))
+            reschedule()
+        }
     }
 
     private suspend fun canSkip(key: RingKey): Boolean = when (key.kind) {
@@ -69,7 +73,9 @@ class UndoSkipUseCase(
     suspend operator fun invoke(key: RingKey) {
         val now = time.now()
         val next = skips.get().filter { it.key == key && it.at.isAfter(now) }.minByOrNull { it.at } ?: return
-        skips.remove(next)
-        reschedule()
+        withContext(NonCancellable) {
+            skips.remove(next)
+            reschedule()
+        }
     }
 }
