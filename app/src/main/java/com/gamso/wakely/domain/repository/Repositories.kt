@@ -109,7 +109,10 @@ interface CalendarRepository {
     fun hasPermission(): Boolean
     suspend fun getCalendars(): List<DeviceCalendar>
 
-    /** Event occurrences overlapping [from]..[to] (inclusive) for the given calendar keys. */
+    /**
+     * Event occurrences overlapping [from]..[to] (inclusive) for the given calendar keys. Throws when the calendars
+     * cannot be read: no answer is not the same as no event.
+     */
     suspend fun getEvents(sourceKeys: Set<String>, from: LocalDate, to: LocalDate): List<CalendarEvent>
 }
 

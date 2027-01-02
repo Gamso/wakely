@@ -74,6 +74,8 @@ class RescheduleAlarmsUseCase(
         val ruleEvents = getRuleEvents(now.toLocalDate(), extraSourceKeys = rules.flatMap { it.sourceKeys }.toSet())
         rules.forEach { rule ->
             val key = RingKey(RingKind.EVENT, rule.id)
+            // Calendars that could not be read say nothing: the ring already planned is kept, not cancelled.
+            if (rule.enabled && ruleEvents.failed) return@forEach
             val next = if (rule.enabled) {
                 CalendarLogic.nextEventRing(
                     rule,
@@ -324,9 +326,11 @@ class HandleRingFiredUseCase(
 
             RingKind.EVENT -> {
                 val rule = eventAlarmRepository.getEventAlarm(key.id)?.takeIf { it.enabled }
+                var unreadable = false
                 // Of the rings in the window, the latest: an earlier one already rang when it was due.
                 val expected = rule?.let {
                     val data = getRuleEvents(now.toLocalDate().minusDays(1), extraSourceKeys = it.sourceKeys)
+                    unreadable = data.failed
                     CalendarLogic.upcomingEventRings(it, windowStart, data.events, data.eventFilters, skipped)
                         .lastOrNull { ring -> isDue(now, ring.at) }
                 }
@@ -339,6 +343,15 @@ class HandleRingFiredUseCase(
                         rule.sound,
                         rule.snoozeMinutes,
                         eventTime = expected.event.start.toLocalTime(),
+                        volumeRampSeconds = rule.volumeRampSeconds,
+                        vibrate = rule.vibrate,
+                    )
+                } else if (rule != null && unreadable && canRingBlind(now, windowStart, skipped)) {
+                    RingInfo(
+                        key,
+                        rule.label,
+                        rule.sound,
+                        rule.snoozeMinutes,
                         volumeRampSeconds = rule.volumeRampSeconds,
                         vibrate = rule.vibrate,
                     )
@@ -373,6 +386,13 @@ class HandleRingFiredUseCase(
         val minSteps = settingsRepository.getAwakeSensitivity().minSteps
         return AwakeCheck.stepsSince(baseline, current, ringAt)?.takeIf { it >= minSteps }
     }
+
+    /**
+     * Whether an event ring sounds although the calendars cannot be read to check it: it was planned from them, and an
+     * alarm that rings is better than a missed one. A pause or a skip still silences it.
+     */
+    private fun canRingBlind(now: LocalDateTime, windowStart: LocalDateTime, skipped: Set<LocalDateTime>) =
+        !windowStart.isAfter(now) && skipped.none { isDue(now, it) }
 
     /** A ring is due a little early, or late up to [LATE_TOLERANCE]. */
     private fun isDue(now: LocalDateTime, at: LocalDateTime) =

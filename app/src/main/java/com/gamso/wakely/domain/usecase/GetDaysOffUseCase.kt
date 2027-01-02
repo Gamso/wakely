@@ -49,7 +49,12 @@ class GetRuleEventsUseCase(
     private val calendarRepository: CalendarRepository,
     private val settingsRepository: SettingsRepository,
 ) {
-    data class Result(val events: List<CalendarEvent>, val eventFilters: List<CalendarFilter>)
+    /** [failed]: the calendars could not be read, so the empty [events] say nothing about what is planned. */
+    data class Result(
+        val events: List<CalendarEvent>,
+        val eventFilters: List<CalendarFilter>,
+        val failed: Boolean = false,
+    )
 
     suspend operator fun invoke(
         from: LocalDate,
@@ -62,8 +67,8 @@ class GetRuleEventsUseCase(
         if (keys.isEmpty()) return Result(emptyList(), eventFilters)
         val events = runCatching {
             calendarRepository.getEvents(keys, from, from.plusDays(days.toLong()))
-        }.getOrDefault(emptyList())
-        return Result(events, eventFilters)
+        }
+        return Result(events.getOrDefault(emptyList()), eventFilters, failed = events.isFailure)
     }
 
     companion object {
