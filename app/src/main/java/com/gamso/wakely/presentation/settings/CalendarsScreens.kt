@@ -193,7 +193,7 @@ internal fun LazyListScope.calendarDetailItems(
             onChange = { onLeave(calendar, it) },
         ) {
             val assigned = state.assigned(calendar, CalendarCategory.LEAVE) ?: return@UseBlock
-            KeywordsField(assigned.keywords, R.string.cat_leave_hint) {
+            KeywordsField("leave-${calendar.key}", assigned.keywords, R.string.cat_leave_hint) {
                 onKeywords(calendar, CalendarCategory.LEAVE, it)
             }
             LeavePreviewSection(state.calendarPreview, listOf(assigned))
@@ -207,7 +207,7 @@ internal fun LazyListScope.calendarDetailItems(
             onChange = { onEvents(calendar) },
         ) {
             val assigned = state.assigned(calendar, CalendarCategory.EVENTS) ?: return@UseBlock
-            KeywordsField(assigned.keywords, R.string.cat_events_hint) {
+            KeywordsField("events-${calendar.key}", assigned.keywords, R.string.cat_events_hint) {
                 onKeywords(calendar, CalendarCategory.EVENTS, it)
             }
             Text(
@@ -258,11 +258,19 @@ private fun UseBlock(
     }
 }
 
+/**
+ * The field keeps its own text while it is shown: the state comes back from a background thread, and a late one would
+ * undo the last letters typed. [id] tells the fields apart.
+ */
 @Composable
-private fun KeywordsField(value: String, hint: Int, onChange: (String) -> Unit) {
+private fun KeywordsField(id: String, saved: String, hint: Int, onChange: (String) -> Unit) {
+    var text by rememberSaveable(id) { mutableStateOf(saved) }
     OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
+        value = text,
+        onValueChange = {
+            text = it
+            onChange(it)
+        },
         label = { Text(stringResource(R.string.keywords_optional)) },
         placeholder = { Text(stringResource(hint)) },
         supportingText = { Text(stringResource(R.string.keywords_help)) },

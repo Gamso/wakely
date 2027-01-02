@@ -7,10 +7,13 @@ import com.gamso.wakely.domain.repository.CalendarRepository
 import com.gamso.wakely.domain.repository.HolidayRepository
 import com.gamso.wakely.domain.repository.SettingsRepository
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Loads days off: the public holidays of the country and region (minus the ones the user works on), and the leave
  * calendars. On error or missing permission, a source gives nothing: an alarm that rings is better than a missed one.
+ * Reading the holiday rules and matching keywords over more than a year of events takes time: never on the main thread.
  */
 class GetDaysOffUseCase(
     private val calendarRepository: CalendarRepository,
@@ -21,7 +24,7 @@ class GetDaysOffUseCase(
         from: LocalDate,
         days: Int = ComputeNextRingUseCase.HORIZON_DAYS,
         filters: List<CalendarFilter>? = null,
-    ): Map<LocalDate, DayOff> {
+    ): Map<LocalDate, DayOff> = withContext(Dispatchers.Default) {
         val resolved = dayOffSources.resolve(filters)
         val to = from.plusDays(days.toLong())
         val result = sortedMapOf<LocalDate, DayOff>()
@@ -40,7 +43,7 @@ class GetDaysOffUseCase(
             }.getOrDefault(emptyList())
             CalendarLogic.daysOff(events, leave, from, to).forEach { (date, off) -> result.putIfAbsent(date, off) }
         }
-        return result
+        result
     }
 }
 
