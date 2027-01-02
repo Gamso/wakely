@@ -28,6 +28,8 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** (Re)schedules every enabled alarm, event rule and the evening summary with the system. */
@@ -43,11 +45,18 @@ class RescheduleAlarmsUseCase(
     private val skips: SkippedOccurrences,
     private val lockedBoot: LockedBootPlan = NoLockedBootPlan,
 ) {
+    private val mutex = Mutex()
+
     /**
+     * One at a time: a slower run started before a change would otherwise finish last, and put the old times back.
+     *
      * @param fired ring that just fired: it is rescheduled after [firedAt]
      * so the same occurrence does not ring twice.
      */
-    suspend operator fun invoke(fired: RingKey? = null, firedAt: LocalDateTime? = null) {
+    suspend operator fun invoke(fired: RingKey? = null, firedAt: LocalDateTime? = null) =
+        mutex.withLock { rescheduleAll(fired, firedAt) }
+
+    private suspend fun rescheduleAll(fired: RingKey?, firedAt: LocalDateTime?) {
         val now = time.now()
         val pause = settingsRepository.getPause()
         fun afterFor(key: RingKey) =
