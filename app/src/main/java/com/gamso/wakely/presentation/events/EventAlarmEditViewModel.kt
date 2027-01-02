@@ -29,6 +29,8 @@ data class EventAlarmEditUiState(
     val alarm: EventAlarm = EventAlarm(),
     val isNew: Boolean = true,
     val loaded: Boolean = false,
+    /** True from the first tap on Save. */
+    val saving: Boolean = false,
     val done: Boolean = false,
     val calendars: List<DeviceCalendar> = emptyList(),
     /** Calendars of the "events" category, used when the rule selects none. */
@@ -109,9 +111,14 @@ class EventAlarmEditViewModel(
     fun setVolumeRamp(seconds: Int) = edit { it.copy(volumeRampSeconds = seconds) }
     fun setVibrate(vibrate: Boolean) = edit { it.copy(vibrate = vibrate) }
 
-    fun save() = viewModelScope.launch {
-        saveEventAlarm(_uiState.value.alarm.copy(enabled = true))
-        _uiState.update { it.copy(done = true) }
+    /** A second tap while the alarm is being saved does nothing: it would create a new alarm twice. */
+    fun save() {
+        if (_uiState.value.saving) return
+        _uiState.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            saveEventAlarm(_uiState.value.alarm.copy(enabled = true))
+            _uiState.update { it.copy(done = true) }
+        }
     }
 
     fun delete() = viewModelScope.launch {

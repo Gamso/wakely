@@ -78,7 +78,7 @@ fun EventAlarmEditScreen(viewModel: EventAlarmEditViewModel, state: EventAlarmEd
                 actions = {
                     TextButton(onClick = {
                         viewModel.save()
-                    }, enabled = state.loaded) { Text(stringResource(R.string.action_save)) }
+                    }, enabled = state.loaded && !state.saving) { Text(stringResource(R.string.action_save)) }
                 },
             )
         },
