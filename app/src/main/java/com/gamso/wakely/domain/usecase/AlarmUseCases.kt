@@ -16,6 +16,9 @@ import com.gamso.wakely.domain.repository.AlarmRepository
 import com.gamso.wakely.domain.repository.AlarmScheduler
 import com.gamso.wakely.domain.repository.AwakeSkipNotifier
 import com.gamso.wakely.domain.repository.EventAlarmRepository
+import com.gamso.wakely.domain.repository.LockedBootPlan
+import com.gamso.wakely.domain.repository.LockedRing
+import com.gamso.wakely.domain.repository.NoLockedBootPlan
 import com.gamso.wakely.domain.repository.SettingsRepository
 import com.gamso.wakely.domain.repository.SkippedOccurrences
 import com.gamso.wakely.domain.repository.StepBaselineStore
@@ -38,6 +41,7 @@ class RescheduleAlarmsUseCase(
     private val scheduler: AlarmScheduler,
     private val time: TimeProvider,
     private val skips: SkippedOccurrences,
+    private val lockedBoot: LockedBootPlan = NoLockedBootPlan,
 ) {
     /**
      * @param fired ring that just fired: it is rescheduled after [firedAt]
@@ -60,6 +64,7 @@ class RescheduleAlarmsUseCase(
                 null
             }
             if (next != null) scheduler.schedule(key, next.at) else scheduler.cancel(key)
+            if (next != null) lockedBoot.save(LockedRing(next.at, alarm.ringInfo(key)))
             val ringAt = next?.at?.takeIf { AwakeCheck.appliesTo(alarm, it.toLocalDate(), daysOff) }
             // In the middle of the window, the checks go on from the next one of the grid.
             val checkAt = ringAt?.let { AwakeCheck.nextCheck(it, now) }
@@ -88,6 +93,7 @@ class RescheduleAlarmsUseCase(
                 null
             }
             if (next != null) scheduler.schedule(key, next.at) else scheduler.cancel(key)
+            if (next != null) lockedBoot.save(LockedRing(next.at, rule.ringInfo(key)))
         }
 
         val summary = settingsRepository.getSummarySettings()
@@ -100,6 +106,13 @@ class RescheduleAlarmsUseCase(
             },
         )
     }
+
+    private fun Alarm.ringInfo(key: RingKey) =
+        RingInfo(key, label, sound, snoozeMinutes, volumeRampSeconds = volumeRampSeconds, vibrate = vibrate)
+
+    /** Without the title and the time of the event: see [LockedBootPlan]. */
+    private fun EventAlarm.ringInfo(key: RingKey) =
+        RingInfo(key, label, sound, snoozeMinutes, volumeRampSeconds = volumeRampSeconds, vibrate = vibrate)
 }
 
 class SaveAlarmUseCase(

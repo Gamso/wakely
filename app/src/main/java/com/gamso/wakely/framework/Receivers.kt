@@ -35,7 +35,10 @@ private fun BroadcastReceiver.launchAsync(block: suspend () -> Unit) {
 
 /** Receives system alarms and decides (through the domain) whether to ring. */
 class AlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(context: Context, intent: Intent) =
+        if (context.isUserUnlocked) handle(context, intent) else LockedBoot.onAlarm(context, intent)
+
+    private fun handle(context: Context, intent: Intent) {
         val container = context.appContainer
         if (intent.action == ACTION_SUMMARY) {
             launchAsync {
@@ -97,11 +100,19 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 }
 
-/** Boot, app update, time or time-zone change: reschedule everything, pending snoozes included. */
+/**
+ * Boot, app update, time or time-zone change: reschedule everything, pending snoozes included. After a boot, it runs a
+ * first time before the phone is unlocked, with the rings kept for that moment, then again once it is.
+ */
 class SystemEventsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (!context.isUserUnlocked) {
+            LockedBoot.schedule(context)
+            return
+        }
         CalendarWatchJob.schedule(context)
         launchAsync {
+            context.appContainer.settleLockedRings()
             context.appContainer.rescheduleAlarms()
             context.appContainer.restoreSnoozes()
         }

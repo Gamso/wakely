@@ -22,12 +22,14 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.gamso.wakely.R
 import com.gamso.wakely.appContainer
+import com.gamso.wakely.data.sound.SoundRepositoryImpl
 import com.gamso.wakely.domain.model.RingInfo
 import com.gamso.wakely.domain.model.RingKey
 import com.gamso.wakely.domain.model.RingKind
 import com.gamso.wakely.domain.usecase.VolumeRamp
 import com.gamso.wakely.presentation.common.DatePatterns
 import com.gamso.wakely.presentation.ring.RingActivity
+import com.gamso.wakely.ringingState
 import java.time.LocalTime
 
 /** Foreground service that plays the alarm sound and vibrates. */
@@ -54,6 +56,11 @@ class AlarmService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_SNOOZE && !isUserUnlocked) {
+            ringingState.ringing.value?.let { LockedBoot.snooze(this, it) }
+            stopRinging()
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             ACTION_START -> startRinging(
                 RingingAlarm(
@@ -101,7 +108,7 @@ class AlarmService : Service() {
                 0
             },
         )
-        appContainer.ringingState.set(ringing)
+        ringingState.set(ringing)
         ringStartedAt = LocalTime.now()
         volumeFloor.start()
         playSound(soundUri, rampSeconds)
@@ -114,7 +121,7 @@ class AlarmService : Service() {
 
     /** The alarm rang until its timeout without an answer: the user is told, as it stops without a trace otherwise. */
     private fun ringOut() {
-        appContainer.ringingState.ringing.value?.let { MissedAlarmNotifier.show(this, it, ringStartedAt) }
+        ringingState.ringing.value?.let { MissedAlarmNotifier.show(this, it, ringStartedAt) }
         stopRinging()
     }
 
@@ -122,14 +129,14 @@ class AlarmService : Service() {
         handler.removeCallbacks(timeout)
         stopPlayback()
         volumeFloor.stop()
-        appContainer.ringingState.set(null)
+        ringingState.set(null)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     private fun playSound(soundUri: String?, rampSeconds: Int) {
         // Chosen sound first, then the app default, then system defaults (see AlarmAudio).
-        val default = appContainer.soundRepository.defaultSound().uri
+        val default = SoundRepositoryImpl.defaultUri(this)
         player = AlarmAudio.play(
             this,
             listOf(soundUri?.let(Uri::parse), Uri.parse(default)),
@@ -212,7 +219,7 @@ class AlarmService : Service() {
         handler.removeCallbacks(timeout)
         stopPlayback()
         volumeFloor.stop()
-        appContainer.ringingState.set(null)
+        ringingState.set(null)
         super.onDestroy()
     }
 

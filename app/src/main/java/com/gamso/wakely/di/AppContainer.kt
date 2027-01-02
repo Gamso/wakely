@@ -7,6 +7,7 @@ import com.gamso.wakely.data.holiday.AssetHolidayDataSource
 import com.gamso.wakely.data.holiday.HolidayRepositoryImpl
 import com.gamso.wakely.data.local.AlarmRepositoryImpl
 import com.gamso.wakely.data.local.EventAlarmRepositoryImpl
+import com.gamso.wakely.data.local.LockedBootPrefs
 import com.gamso.wakely.data.local.PendingSnoozesPrefs
 import com.gamso.wakely.data.local.SettingsRepositoryImpl
 import com.gamso.wakely.data.local.SkippedOccurrencesPrefs
@@ -22,6 +23,7 @@ import com.gamso.wakely.domain.repository.CalendarRepository
 import com.gamso.wakely.domain.repository.DeviceRegion
 import com.gamso.wakely.domain.repository.EventAlarmRepository
 import com.gamso.wakely.domain.repository.HolidayRepository
+import com.gamso.wakely.domain.repository.LockedBootPlan
 import com.gamso.wakely.domain.repository.SettingsRepository
 import com.gamso.wakely.domain.repository.SkippedOccurrences
 import com.gamso.wakely.domain.repository.SoundPreviewer
@@ -51,6 +53,7 @@ import com.gamso.wakely.domain.usecase.SaveEventAlarmUseCase
 import com.gamso.wakely.domain.usecase.SetAlarmEnabledUseCase
 import com.gamso.wakely.domain.usecase.SetEventAlarmEnabledUseCase
 import com.gamso.wakely.domain.usecase.SetPauseUseCase
+import com.gamso.wakely.domain.usecase.SettleLockedRingsUseCase
 import com.gamso.wakely.domain.usecase.SkipNextRingUseCase
 import com.gamso.wakely.domain.usecase.SnoozeAlarmUseCase
 import com.gamso.wakely.domain.usecase.Snoozes
@@ -62,6 +65,7 @@ import com.gamso.wakely.domain.usecase.UpdateSummarySettingsUseCase
 import com.gamso.wakely.framework.AwakeSkipNotifierImpl
 import com.gamso.wakely.framework.MediaSoundPreviewer
 import com.gamso.wakely.framework.RingingStateHolder
+import com.gamso.wakely.ringingState
 import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -83,13 +87,14 @@ class AppContainer(context: Context) {
     val deviceRegion: DeviceRegion = AndroidDeviceRegion(appContext)
     val calendarRepository: CalendarRepository = CalendarRepositoryImpl(appContext)
     val holidayRepository: HolidayRepository = HolidayRepositoryImpl(AssetHolidayDataSource(appContext))
-    val alarmScheduler: AlarmScheduler = AndroidAlarmScheduler(appContext)
+    val lockedBootPlan: LockedBootPlan = LockedBootPrefs(appContext)
+    val alarmScheduler: AlarmScheduler = AndroidAlarmScheduler(appContext, lockedBootPlan)
     val skippedOccurrences: SkippedOccurrences = SkippedOccurrencesPrefs(appContext)
     val stepSensor: StepSensor = StepCounterSensor(appContext)
     val stepBaselines: StepBaselineStore = StepBaselinePrefs(appContext)
     val soundRepository: SoundRepository = SoundRepositoryImpl(appContext)
     val soundPreviewer: SoundPreviewer = MediaSoundPreviewer(appContext)
-    val ringingState = RingingStateHolder()
+    val ringingState: RingingStateHolder = appContext.ringingState
     val appInfoRepository: AppInfoRepository = AppInfoRepositoryImpl(appContext)
 
     // Domain
@@ -113,7 +118,9 @@ class AppContainer(context: Context) {
         alarmScheduler,
         timeProvider,
         skippedOccurrences,
+        lockedBootPlan,
     )
+    val settleLockedRings = SettleLockedRingsUseCase(lockedBootPlan, alarmRepository)
     val saveAlarm = SaveAlarmUseCase(alarmRepository, rescheduleAlarms, skippedOccurrences, snoozes)
     val setAlarmEnabled = SetAlarmEnabledUseCase(alarmRepository, rescheduleAlarms, snoozes)
     val deleteAlarm = DeleteAlarmUseCase(alarmRepository, alarmScheduler, skippedOccurrences, snoozes)
